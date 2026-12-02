@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111827">
+  <title>Генератор QR-кодов</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 28px 16px;
+      font-family: Arial, sans-serif; color: #172033;
+      background: linear-gradient(135deg, #eaf1ff, #f7f8fc);
+    }
+    .container {
+      width: 100%; max-width: 760px; margin: 0 auto;
+      background: #fff; border-radius: 22px; padding: 28px;
+      box-shadow: 0 16px 45px rgba(30, 50, 90, .12);
+    }
+    h1 { margin: 0 0 8px; font-size: clamp(25px, 5vw, 34px); }
+    .subtitle { margin: 0 0 25px; color: #64748b; line-height: 1.5; }
+    label { display: block; margin: 18px 0 8px; font-weight: 700; }
+    textarea, select, input[type="color"] {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 11px;
+      padding: 12px; font: inherit; background: #fff;
+    }
+    textarea { min-height: 115px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    input[type="color"] { height: 48px; padding: 5px; cursor: pointer; }
+    button {
+      width: 100%; border: 0; border-radius: 12px; padding: 14px 18px;
+      margin-top: 20px; font-size: 16px; font-weight: 700; cursor: pointer;
+      background: #2563eb; color: white;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .result {
+      margin-top: 25px; padding: 22px; border: 1px solid #e2e8f0;
+      border-radius: 16px; text-align: center; background: #f8fafc;
+    }
+    #qrcode { display: flex; justify-content: center; align-items: center; min-height: 40px; }
+    #qrcode img, #qrcode canvas { max-width: 100%; height: auto; }
+    #status { color: #b91c1c; min-height: 20px; margin: 12px 0 0; }
+    .download { background: #0f766e; }
+    .download:hover { background: #115e59; }
+    .hint { margin-top: 18px; font-size: 13px; color: #64748b; line-height: 1.5; }
+    @media (max-width: 560px) {
+      body { padding: 12px; }
+      .container { padding: 20px 16px; border-radius: 17px; }
+      .row { grid-template-columns: 1fr; gap: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Генератор QR-кодов</h1>
+    <p class="subtitle">Создавайте QR-коды для текста и ссылок. Настраивайте цвет и размер, затем сохраняйте результат в PNG.</p>
+
+    <label for="content">Текст или ссылка</label>
+    <textarea id="content" maxlength="2000" placeholder="Например: https://example.com"></textarea>
+
+    <div class="row">
+      <div>
+        <label for="color">Цвет QR-кода</label>
+        <input id="color" type="color" value="#172033">
+      </div>
+      <div>
+        <label for="size">Размер изображения</label>
+        <select id="size">
+          <option value="200">200 × 200 пикселей</option>
+          <option value="300" selected>300 × 300 пикселей</option>
+          <option value="400">400 × 400 пикселей</option>
+          <option value="500">500 × 500 пикселей</option>
+          <option value="600">600 × 600 пикселей</option>
+        </select>
+      </div>
+    </div>
+
+    <button id="generate">Создать QR-код</button>
+    <p id="status" role="status"></p>
+
+    <section class="result" aria-live="polite">
+      <div id="qrcode"><span class="hint">Здесь появится ваш QR-код</span></div>
+      <button id="download" class="download" disabled>Скачать PNG</button>
+    </section>
+    <p class="hint">Для сканирования QR-кода наведите на него камеру телефона. Не используйте слишком светлый цвет для самого кода.</p>
+  </main>
+
+  <script>
+    const content = document.getElementById('content');
+    const color = document.getElementById('color');
+    const size = document.getElementById('size');
+    const qrBox = document.getElementById('qrcode');
+    const status = document.getElementById('status');
+    const download = document.getElementById('download');
+    let currentCanvas = null;
+
+    document.getElementById('generate').addEventListener('click', () => {
+      const value = content.value.trim();
+      status.textContent = '';
+      if (!value) {
+        status.textContent = 'Введите текст или ссылку.';
+        content.focus();
+        return;
+      }
+
+      qrBox.innerHTML = '';
+      const dimension = Number(size.value);
+      try {
+        new QRCode(qrBox, {
+          text: value,
+          width: dimension,
+          height: dimension,
+          colorDark: color.value,
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+        currentCanvas = qrBox.querySelector('canvas');
+        if (!currentCanvas) {
+          status.textContent = 'Не удалось создать QR-код. Попробуйте сократить текст.';
+          download.disabled = true;
+          return;
+        }
+        download.disabled = false;
+      } catch (error) {
+        status.textContent = 'Не удалось создать QR-код. Проверьте введённые данные.';
+        download.disabled = true;
+        currentCanvas = null;
+      }
+    });
+
+    download.addEventListener('click', () => {
+      if (!currentCanvas) return;
+      const link = document.createElement('a');
+      link.download = 'qr-code.png';
+      link.href = currentCanvas.toDataURL('image/png');
+      link.click();
+    });
+
+    content.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        document.getElementById('generate').click();
+      }
+    });
+  </script>
+</body>
+</html>
